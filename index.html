@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>IndSlots Demo - Server Connected (Simulated games)</title>
+<style>
+:root{--bg:#0f3f2f;--card:#144b3b;--accent:#ffd85a;--muted:#b3d6c7}
+body{margin:0;font-family:Inter,system-ui,Arial;background:var(--bg);color:#fff}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px}
+.logo{font-weight:800;color:var(--accent);font-size:22px}
+.topbtn{background:#e7d9a6;border:none;padding:8px 12px;border-radius:8px;color:#0b3a2b}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:12px}
+.card{background:linear-gradient(180deg,#1a6e56,#144b3b);border-radius:12px;padding:10px;text-align:center}
+.card img{width:100%;height:110px;object-fit:cover;border-radius:8px}
+.card h4{margin:8px 0 4px;font-size:14px}
+.playbtn{background:var(--accent);border:none;padding:8px;border-radius:8px;font-weight:700}
+footer{position:fixed;bottom:0;left:0;right:0;background:#0f3f2f;padding:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.wallet{background:#114433;padding:8px;border-radius:8px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:none;align-items:center;justify-content:center}
+.modal .box{background:#072a1f;padding:18px;border-radius:10px;width:92%;max-width:420px}
+.input{width:100%;padding:10px;margin:8px 0;border-radius:8px;border:1px solid #2c6a55;background:#083826;color:#fff}
+.btn{background:var(--accent);border:none;padding:10px;border-radius:8px;width:100%;font-weight:700}
+.small{font-size:13px;color:var(--muted)}
+.note{font-size:12px;color:#cde8d8}
+.center{text-align:center}
+.nav{display:flex;gap:12px}
+.withdraw-list{max-height:220px;overflow:auto;margin-top:8px}
+.req{background:#0d5b44;padding:8px;border-radius:8px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">IndSlots Demo</div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <div class="wallet">Balance: ₹<span id="balance">0.00</span></div>
+    <button class="topbtn" id="btn-login">Login / Register</button>
+  </div>
+</header>
+
+<main>
+  <section class="grid" id="gamesGrid"></section>
+</main>
+
+<footer>
+  <div class="nav">
+    <button class="topbtn" id="btn-deposit">Deposit</button>
+    <button class="topbtn" id="btn-withdraw">Withdraw</button>
+    <button class="topbtn" id="btn-requests">Withdraw Requests</button>
+  </div>
+  <div class="small">Demo: No real money. Use as prototype only.</div>
+</footer>
+
+<!-- Modals -->
+<div class="modal" id="modal-login"><div class="box">
+  <h3>Register / Login</h3>
+  <input class="input" id="inp-name" placeholder="Full name" />
+  <input class="input" id="inp-phone" placeholder="Phone" />
+  <button class="btn" id="do-register">Register + ₹100 Bonus</button>
+  <div class="note">If already registered, same phone will login.</div>
+  <div style="height:8px"></div>
+  <div class="center"><button class="topbtn" id="close-login">Close</button></div>
+</div></div>
+
+<div class="modal" id="modal-play"><div class="box">
+  <h3 id="play-title">Play</h3>
+  <div class="center"><div class="small">Bet amount</div><input id="play-bet" class="input" value="10" /></div>
+  <div class="center"><button class="btn" id="do-play">Spin / Play</button></div>
+  <div id="play-result" class="center small"></div>
+  <div style="height:8px"></div><div class="center"><button class="topbtn" id="close-play">Close</button></div>
+</div></div>
+
+<div class="modal" id="modal-withdraw"><div class="box">
+  <h3>Withdraw (simulate)</h3>
+  <input class="input" id="inp-upi" placeholder="UPI ID" />
+  <input class="input" id="inp-amt" placeholder="Amount" />
+  <button class="btn" id="do-withdraw">Create Withdraw Request</button>
+  <div class="note">Demo only. Admin must approve.</div>
+  <div style="height:8px"></div><div class="center"><button class="topbtn" id="close-withdraw">Close</button></div>
+</div></div>
+
+<div class="modal" id="modal-requests"><div class="box">
+  <h3>Withdraw Requests</h3>
+  <div class="withdraw-list" id="withdrawList"></div>
+  <div style="height:8px"></div><div class="center"><button class="topbtn" id="close-requests">Close</button></div>
+</div></div>
+
+<script>
+const API = ''; // relative paths, backend should be on same domain or proxied
+
+async function api(path, method='GET', body){
+  const opts = {method, headers:{}};
+  if(body){ opts.headers['Content-Type']='application/json'; opts.body=JSON.stringify(body); }
+  const res = await fetch('/api'+path, opts);
+  return res.json();
+}
+
+async function renderGames(){
+  const resp = await api('/games');
+  const grid = document.getElementById('gamesGrid');
+  grid.innerHTML='';
+  resp.games.forEach(g=>{
+    const div = document.createElement('div');
+    div.className='card';
+    div.innerHTML = `<img src="${g.img}" alt="${g.name}" /><h4>${g.name}</h4><button class='playbtn' data-game='${g.id}'>Play</button>`;
+    grid.appendChild(div);
+  });
+}
+
+function updateBalanceUI(bal){
+  document.getElementById('balance').innerText = (bal||0).toFixed(2);
+}
+
+// login/register
+document.getElementById('btn-login').addEventListener('click', ()=>{ document.getElementById('modal-login').style.display='flex';});
+document.getElementById('close-login').addEventListener('click', ()=>{ document.getElementById('modal-login').style.display='none';});
+
+document.getElementById('do-register').addEventListener('click', async ()=>{
+  const name = document.getElementById('inp-name').value.trim();
+  const phone = document.getElementById('inp-phone').value.trim();
+  if(!phone){ alert('Enter phone'); return; }
+  const res = await api('/register','POST',{name,phone});
+  if(res.ok){ localStorage.setItem('demo_token',res.token); alert('Registered. ₹100 credited.'); updateBalanceUI(res.balance); }
+  document.getElementById('modal-login').style.display='none';
+});
+
+// play
+document.addEventListener('click', async (e)=>{
+  if(e.target && e.target.matches('.playbtn')){
+    const gid = e.target.dataset.game;
+    const res = await api('/me');
+    if(!res.ok){ alert('Please register first'); document.getElementById('modal-login').style.display='flex'; return; }
+    document.getElementById('play-title').innerText = 'Play — ' + gid;
+    document.getElementById('modal-play').style.display='flex';
+    document.getElementById('do-play').dataset.game = gid;
+    document.getElementById('play-result').innerText='';
+  }
+});
+
+document.getElementById('close-play').addEventListener('click', ()=>{ document.getElementById('modal-play').style.display='none';});
+
+document.getElementById('do-play').addEventListener('click', async ()=>{
+  const token = localStorage.getItem('demo_token');
+  if(!token){ alert('Login'); return; }
+  const bet = Number(document.getElementById('play-bet').value)||10;
+  const gid = document.getElementById('do-play').dataset.game;
+  const res = await fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json','x-token':token},body:JSON.stringify({game_id:gid,bet})});
+  const j = await res.json();
+  if(j.ok){ updateBalanceUI(j.balance); document.getElementById('play-result').innerText = j.message; }
+});
+
+// withdraw
+document.getElementById('btn-withdraw').addEventListener('click', ()=>{ document.getElementById('modal-withdraw').style.display='flex';});
+document.getElementById('close-withdraw').addEventListener('click', ()=>{ document.getElementById('modal-withdraw').style.display='none';});
+document.getElementById('do-withdraw').addEventListener('click', async ()=>{
+  const token = localStorage.getItem('demo_token'); if(!token){ alert('Login'); return; }
+  const upi = document.getElementById('inp-upi').value.trim();
+  const amt = Number(document.getElementById('inp-amt').value)||0;
+  const res = await fetch('/api/withdraw',{method:'POST',headers:{'Content-Type':'application/json','x-token':token},body:JSON.stringify({upi,amount:amt})});
+  const j = await res.json();
+  if(j.ok){ updateBalanceUI(j.balance); alert('Withdraw request created (admin approve).'); document.getElementById('modal-withdraw').style.display='none'; }
+});
+
+// requests viewer
+document.getElementById('btn-requests').addEventListener('click', async ()=>{
+  const token = localStorage.getItem('demo_token'); if(!token){ alert('Login'); return; }
+  const res = await fetch('/api/requests',{headers:{'x-token':token}});
+  const j = await res.json();
+  const list = document.getElementById('withdrawList'); list.innerHTML='';
+  j.requests.forEach(r=>{
+    const d = document.createElement('div'); d.className='req';
+    d.innerHTML=`<div><b>₹${r.amount}</b> — ${new Date(r.time).toLocaleString()}</div><div class='small'>UPI: ${r.upi}</div><div class='small'>Status: ${r.status}</div>`;
+    list.appendChild(d);
+  });
+  document.getElementById('modal-requests').style.display='flex';
+});
+document.getElementById('close-requests').addEventListener('click', ()=>{ document.getElementById('modal-requests').style.display='none';});
+
+// init
+renderGames();
+(async ()=>{ try{ const res = await fetch('/api/me'); const j = await res.json(); if(j.ok){ updateBalanceUI(j.balance); localStorage.setItem('demo_token',j.token);} }catch(e){} })();
+</script>
+</body>
+</html>
